@@ -32,6 +32,7 @@ import types
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
+from numba import njit
 from scipy import fft
 from skimage.draw import polygon
 
@@ -57,17 +58,26 @@ BOOTSTRAP_REPLICATES = 2000
 PRIMARY_FIT_FRACTION = 0.30
 FIT_FRACTIONS = (0.20, 0.25, 0.30, 0.35, 0.40)
 H_THRESHOLD = 1.0e-2
+RSA_PACKING_FRACTION = 0.53
+RSA_MAX_CONSECUTIVE_FAILURES_FACTOR = 500
+RSA_MAX_REALIZATION_ATTEMPTS = 50
 
 CONDITIONS = {
     "huppi_a0.1": {"kind": "url", "alpha": 0.1},
     "huppi_a1.5": {"kind": "url", "alpha": 1.5},
     "poppi": {"kind": "poisson", "alpha": None},
+    "rsa": {"kind": "rsa", "alpha": None},
 }
 DEFAULT_CONDITIONS = tuple(
     [f"huppi_a{alpha:.1f}" for alpha in np.arange(0.1, 2.01, 0.1)]
     + ["poppi"]
 )
-LEGACY_SEED_INDICES = {"huppi_a0.1": 0, "huppi_a1.5": 1, "poppi": 2}
+LEGACY_SEED_INDICES = {
+    "huppi_a0.1": 0,
+    "huppi_a1.5": 1,
+    "poppi": 2,
+    "rsa": 3,
+}
 HU_CONDITION_PATTERN = re.compile(
     r"huppi_a(?P<alpha>(?:0|[1-9]\d*)(?:\.\d+)?)\Z"
 )
@@ -138,7 +148,7 @@ def condition_settings(condition: str):
     match = HU_CONDITION_PATTERN.fullmatch(condition)
     if match is None:
         raise ValueError(
-            f"Unknown condition {condition!r}; expected 'poppi' or "
+            f"Unknown condition {condition!r}; expected 'poppi', 'rsa', or "
             "'huppi_a<nonnegative number>'"
         )
     return {"kind": "url", "alpha": float(match.group("alpha"))}
@@ -153,6 +163,118 @@ def condition_seed_index(condition: str) -> int:
     return 1000 + int(round(1000.0 * alpha))
 
 
+def packing_fraction_to_radius(phi: float, count: int, box_length: float):
+    """Return the monodisperse-disk radius for a prescribed 2D packing fraction."""
+
+    return float(np.sqrt(phi * box_length**2 / (count * np.pi)))
+
+
+@njit(cache=True)
+def _rsa_attempt(seed, target_count, box_length, radius, max_failures):
+    """Attempt exact periodic RSA using a linked-cell neighbor search."""
+
+    diameter = 2.0 * radius
+    diameter_squared = diameter * diameter
+    cell_count = int(np.floor(box_length / diameter))
+    cell_width = box_length / cell_count
+    points = np.empty((target_count, 2), dtype=np.float64)
+    heads = np.full(cell_count * cell_count, -1, dtype=np.int32)
+    next_indices = np.full(target_count, -1, dtype=np.int32)
+
+    np.random.seed(seed)
+    placed = 0
+    consecutive_failures = 0
+    trial_count = 0
+    while placed < target_count and consecutive_failures < max_failures:
+        x = np.random.random() * box_length
+        y = np.random.random() * box_length
+        cell_x = int(x / cell_width)
+        cell_y = int(y / cell_width)
+        accepted = True
+
+        for offset_x in range(-1, 2):
+            if not accepted:
+                break
+            neighbor_x = (cell_x + offset_x) % cell_count
+            for offset_y in range(-1, 2):
+                neighbor_y = (cell_y + offset_y) % cell_count
+                point_index = heads[neighbor_x * cell_count + neighbor_y]
+                while point_index != -1:
+                    delta_x = points[point_index, 0] - x
+                    delta_y = points[point_index, 1] - y
+                    delta_x -= box_length * np.rint(delta_x / box_length)
+                    delta_y -= box_length * np.rint(delta_y / box_length)
+                    if (
+                        delta_x * delta_x + delta_y * delta_y
+                        < diameter_squared
+                    ):
+                        accepted = False
+                        break
+                    point_index = next_indices[point_index]
+                if not accepted:
+                    break
+
+        trial_count += 1
+        if accepted:
+            points[placed, 0] = x
+            points[placed, 1] = y
+            flat_cell = cell_x * cell_count + cell_y
+            next_indices[placed] = heads[flat_cell]
+            heads[flat_cell] = placed
+            placed += 1
+            consecutive_failures = 0
+        else:
+            consecutive_failures += 1
+
+    return points, placed, trial_count
+
+
+def rsa_attempt_seeds(base_seed: int):
+    """Return deterministic whole-history retry seeds."""
+
+    seeds = [int(base_seed)]
+    children = np.random.SeedSequence(int(base_seed)).spawn(
+        RSA_MAX_REALIZATION_ATTEMPTS - 1
+    )
+    seeds.extend(int(child.generate_state(1)[0]) for child in children)
+    return seeds
+
+
+def generate_exact_rsa_pattern(base_seed: int):
+    """Generate exactly 3600 periodic RSA disk centers at fixed phi=0.53."""
+
+    target_count = LATTICE_SIZE**2
+    radius = packing_fraction_to_radius(
+        RSA_PACKING_FRACTION, target_count, BOX_LENGTH
+    )
+    max_failures = RSA_MAX_CONSECUTIVE_FAILURES_FACTOR * target_count
+    best_count = 0
+    for attempt_number, attempt_seed in enumerate(
+        rsa_attempt_seeds(base_seed), start=1
+    ):
+        points, placed, trial_count = _rsa_attempt(
+            attempt_seed,
+            target_count,
+            BOX_LENGTH,
+            radius,
+            max_failures,
+        )
+        best_count = max(best_count, int(placed))
+        if placed == target_count:
+            return points, {
+                "generation_attempts": attempt_number,
+                "accepted_seed": int(attempt_seed),
+                "trial_count": int(trial_count),
+                "particle_radius": radius,
+            }
+
+    raise RuntimeError(
+        f"RSA generation did not place {target_count} disks after "
+        f"{RSA_MAX_REALIZATION_ATTEMPTS} whole-history attempts "
+        f"(best count: {best_count}; base seed: {base_seed})"
+    )
+
+
 def generate_points(condition: str, seed: int):
     """Generate one density-one progenitor point pattern."""
 
@@ -163,9 +285,13 @@ def generate_points(condition: str, seed: int):
         lattice.generate_lattice()
         lattice.perturb_lattice(settings["alpha"])
         points = lattice.points
-    else:
+        generation = {}
+    elif settings["kind"] == "poisson":
         points = lattice.generate_random()
-    return np.asarray(points), np.asarray(lattice.box_size)
+        generation = {}
+    else:
+        points, generation = generate_exact_rsa_pattern(seed)
+    return np.asarray(points), np.asarray(lattice.box_size), generation
 
 
 def generate_network(points, box_size, graph_type: str):
@@ -355,7 +481,7 @@ def run_realization(task):
     ) = task
     started = time.time()
     try:
-        points, box_size = generate_points(condition, seed)
+        points, box_size, point_generation = generate_points(condition, seed)
         spectra = []
         phase_fractions = []
 
@@ -398,6 +524,7 @@ def run_realization(task):
             "k_values": k_values,
             "spectra": np.asarray(spectra),
             "phase_fractions": np.asarray(phase_fractions),
+            "point_generation": point_generation,
             "elapsed_seconds": time.time() - started,
         }
     except Exception as error:
@@ -574,7 +701,7 @@ def parse_args():
         nargs="+",
         default=list(DEFAULT_CONDITIONS),
         help=(
-            "Conditions to analyze; use 'poppi' or names of the form "
+            "Conditions to analyze; use 'poppi', 'rsa', or names of the form "
             "'huppi_a<nonnegative number>'."
         ),
     )
@@ -744,8 +871,32 @@ def main():
         "raw_arrays_retained": not args.no_raw,
         "numpy_version": np.__version__,
     }
+    if "rsa" in conditions:
+        metadata["rsa"] = {
+            "packing_fraction": RSA_PACKING_FRACTION,
+            "target_particle_count": LATTICE_SIZE**2,
+            "max_consecutive_failures_factor": (
+                RSA_MAX_CONSECUTIVE_FAILURES_FACTOR
+            ),
+            "max_whole_history_attempts": RSA_MAX_REALIZATION_ATTEMPTS,
+            "algorithm": "periodic linked-cell random sequential adsorption",
+        }
     with (output_dir / "metadata.json").open("w") as handle:
         json.dump(metadata, handle, indent=2)
+
+    generation_records = [
+        {
+            "condition": result["condition"],
+            "ensemble_index": int(result["ensemble_index"]),
+            "base_seed": int(result["seed"]),
+            **result["point_generation"],
+        }
+        for result in results
+        if result["point_generation"]
+    ]
+    if generation_records:
+        with (output_dir / "point_generation.json").open("w") as handle:
+            json.dump(generation_records, handle, indent=2)
 
     print(f"Saved new data under {output_dir}")
     print("\nH summary (primary cubic fit):")

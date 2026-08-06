@@ -14,6 +14,7 @@ from matplotlib.ticker import LogLocator, NullFormatter
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "h_vs_alpha_v1" / "summary.json"
+RSA_DATA_PATH = ROOT / "data" / "h_rsa_v1" / "summary.json"
 OUTPUT_DIR = ROOT / "plots"
 OUTPUT_STEM = OUTPUT_DIR / "network_hyperuniformity_H_vs_alpha"
 
@@ -38,6 +39,12 @@ GRAPH_STYLES = {
         "color": "#CC3311",
         "marker": "D",
     },
+}
+RSA_X_OFFSETS = {
+    "gabriel": -0.06,
+    "delaunay": -0.02,
+    "delaunay_centroidal": 0.02,
+    "voronoi": 0.06,
 }
 
 FONT_SIZE = 28
@@ -66,15 +73,18 @@ def huppi_conditions(summary):
     return pairs
 
 
-def plot_H_vs_alpha(summary, output_stem=OUTPUT_STEM):
+def plot_H_vs_alpha(summary, rsa_summary, output_stem=OUTPUT_STEM):
     """Create the TER-style H-versus-a figure without uncertainty graphics."""
 
     if "poppi" not in summary["conditions"]:
         raise ValueError("The summary must contain a PoPPI reference ensemble")
+    if "rsa" not in rsa_summary["conditions"]:
+        raise ValueError("The RSA summary must contain an RSA ensemble")
 
     condition_pairs = huppi_conditions(summary)
     a_values = np.asarray([pair[0] for pair in condition_pairs])
     threshold = float(summary["H_threshold"])
+    rsa_x_center = float(a_values[-1] + 0.15)
 
     plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42})
     figure, axis = plt.subplots(figsize=(12, 8))
@@ -122,6 +132,15 @@ def plot_H_vs_alpha(summary, output_stem=OUTPUT_STEM):
             markeredgewidth=1.5,
             zorder=2,
         )
+        axis.scatter(
+            [rsa_x_center + RSA_X_OFFSETS[graph_type]],
+            [rsa_summary["conditions"]["rsa"][graph_type]["H"]],
+            marker="s",
+            color=style["color"],
+            s=100,
+            linewidths=0,
+            zorder=6,
+        )
 
     axis.axhline(
         threshold,
@@ -133,7 +152,7 @@ def plot_H_vs_alpha(summary, output_stem=OUTPUT_STEM):
 
     axis.set_yscale("log")
     axis.set_ylim(5.0e-6, 1.55)
-    axis.set_xlim(0.05, 2.05)
+    axis.set_xlim(0.05, rsa_x_center + max(RSA_X_OFFSETS.values()) + 0.08)
     axis.set_xticks([0.1, 0.5, 1.0, 1.5, 2.0])
     axis.set_xlabel(
         r"Disorder Strength ($a$)", fontsize=FONT_SIZE, labelpad=15
@@ -204,6 +223,8 @@ def plot_H_vs_alpha(summary, output_stem=OUTPUT_STEM):
             )
         )
         labels.append(f"Poisson - {style['label']}")
+    handles.append(Line2D([], [], linestyle="None"))
+    labels.append("")
     for graph_type, style in GRAPH_STYLES.items():
         handles.append(
             Line2D(
@@ -216,6 +237,17 @@ def plot_H_vs_alpha(summary, output_stem=OUTPUT_STEM):
             )
         )
         labels.append(f"Hyperuniform - {style['label']}")
+    handles.append(
+        Line2D(
+            [0],
+            [0],
+            color="gray",
+            linestyle="None",
+            marker="s",
+            markersize=10,
+        )
+    )
+    labels.append(r"RSA ($\phi=0.53$)")
     axis.legend(
         handles,
         labels,
@@ -243,6 +275,6 @@ def plot_H_vs_alpha(summary, output_stem=OUTPUT_STEM):
 
 
 if __name__ == "__main__":
-    plot_H_vs_alpha(load_summary())
+    plot_H_vs_alpha(load_summary(), load_summary(RSA_DATA_PATH))
     print(f"Saved {OUTPUT_STEM.with_suffix('.pdf')}")
     print(f"Saved {OUTPUT_STEM.with_suffix('.png')}")
