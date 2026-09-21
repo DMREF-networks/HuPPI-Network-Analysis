@@ -1,0 +1,75 @@
+# Python caches and environments
+__pycache__/
+*.py[cod]
+.python-version
+.python-version.local
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+.cache/
+build/
+dist/
+*.egg-info/
+
+# Generated analysis data and figures
+**/data/
+DATA/
+**/plots/
+*.npy
+*.npz
+*.pkl
+**/mixing_times*_data.json
+*.log
+.*.tmp
+
+# Local validation, historical work, and supporting notes
+/archive/
+/tests/
+/audit_*.py
+*.md
+!/README.md
+
+# LaTeX build products
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.loc
+*.out
+*.pdf
+*.soc
+*.synctex.gz
+*.toc
+
+# Local documents and workspaces
+*.tex
+*.bib
+*.xlsx
+*.tar.gz
+/HuPPI-*/
+/arXiv-*/
+/arxiv-*/
+/.agents/
+/.claude/
+/.codex/
+
+# Figure 1 is a source-controlled manuscript asset.
+!fig01_network_examples/network_visualizations_rows.png
+
+# Local tooling
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

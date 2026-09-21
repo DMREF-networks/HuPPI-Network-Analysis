@@ -20,11 +20,6 @@ import sys
 import numpy as np
 import matplotlib.pyplot as plt
 
-# Add parent directory to path for utils import
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from utils.network.generators import LatticeGenerator, GraphGenerator
-
 # Define font sizes (matching Figure 2)
 FONT_SIZE = 28  # Font size for labels
 LEGEND_SIZE = 20  # Font size for legend
@@ -167,6 +162,11 @@ def main():
 
     # --- Compute and print total edges vs nodes per network type ---
     def compute_edge_node_counts(N=15, dims=2, alpha=0.5, samples=5):
+        # This optional diagnostic needs the network-generation dependencies,
+        # but the manuscript plot itself depends only on the saved curves.
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        from utils.network.generators import LatticeGenerator, GraphGenerator
+
         graph_types = ["delaunay", "gabriel", "delaunay_centroidal", "voronoi"]
         graph_type_labels = {
             "delaunay": "Delaunay",
@@ -227,8 +227,9 @@ def main():
                 e_mean = int(np.round(np.nanmean(e_arr))) if np.isfinite(e_arr).any() else 0
                 print(f"    - {graph_type_labels[g]:20s} Nodes≈{n_mean:4d}  Edges≈{e_mean:5d}")
 
-    # Run with small sample size to be fast; adjust samples as needed
-    compute_edge_node_counts(N=15, dims=2, alpha=0.5, samples=5)
+    # Run the optional count diagnostic only when explicitly requested.
+    if os.environ.get("FIG10_REPORT_COUNTS") == "1":
+        compute_edge_node_counts(N=15, dims=2, alpha=0.5, samples=5)
 
 if __name__ == "__main__":
     main()

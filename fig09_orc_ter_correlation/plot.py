@@ -44,6 +44,24 @@ def load_data(file_path):
         data = load_numpy_pickle(f)
     return data
 
+
+def normalized_edge_contributions(record):
+    """Return TER edge contributions normalized as in manuscript versions 31--32.
+
+    For a network with ``n`` nodes, the plotted values are
+
+        ΔR_tot(e) / (n log n).
+
+    The normalization is constant within one realization, so it does not
+    change that realization's Pearson or Spearman correlation with ORC.
+    """
+    number_of_nodes = len(record["nodes"])
+    if number_of_nodes <= 1:
+        raise ValueError("Figure 9 normalization requires at least two nodes")
+    return np.asarray(record["effective_resistance"]) / (
+        number_of_nodes * np.log(number_of_nodes)
+    )
+
 def _average_ranks(values):
     """Average ranks for ties — used by Spearman correlation."""
     m = values.shape[0]
@@ -187,7 +205,7 @@ def plot_networks(data, output_dir="plots"):
                 continue
             rec = data[data_key][gtype][0]
             all_curvatures.extend(rec["curvature"][:, 2])
-            all_eff_res.extend(rec["effective_resistance"])
+            all_eff_res.extend(normalized_edge_contributions(rec))
 
     # Compute global limits with some padding
     curv_min, curv_max = np.min(all_curvatures), np.max(all_curvatures)
@@ -208,14 +226,14 @@ def plot_networks(data, output_dir="plots"):
                 continue
             rec = realizations[0]  # single representative realization per caption
             all_curvatures = np.asarray(rec["curvature"][:, 2])
-            all_eff_res = np.asarray(rec["effective_resistance"])
+            all_eff_res = normalized_edge_contributions(rec)
 
             ax = axs[row_idx, col_idx]
             color = "green" if data_key == "classI" else "blue"
 
             # Plot scatter data
             ax.scatter(all_curvatures, all_eff_res, color=color,
-                       marker=MARKERS[gtype], alpha=0.5, edgecolors='none')
+                       alpha=0.5, edgecolors='none')
             if row_idx == 0:
                 ax.set_title(
                     graph_type_display.get(gtype, gtype.capitalize()),

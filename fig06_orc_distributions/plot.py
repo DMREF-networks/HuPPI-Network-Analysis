@@ -31,6 +31,9 @@ graph_types = params["graph_types"]
 dist_to_alpha_map = params["dist_to_alpha_map"]
 ensemble_size = params["ensemble_size"]
 
+# Figure 6 uses its corrected 50-realization HuPPI and PoPPI ensembles at
+# a = 1 from the local curvature-data directory.
+
 # Labels
 graph_type_labels = {
     'gabriel': 'Gabriel',
@@ -140,8 +143,48 @@ def plot_overlapped_histograms():
     # Define common bins based on these ranges
     common_bins = np.linspace(min_curv, max_curv, bin_count + 1)
 
+    # Load each dataset once. Retain the common histogram bins and a common
+    # inset y-axis scale from version 31, while extending each inset's x-axis
+    # far enough to include the corrected negative-curvature tail.
+    all_gtype_data = {
+        gtype: {
+            dist_type: load_ollivier_curvature(dist_type, gtype)
+            for dist_type in styles
+        }
+        for gtype in graph_types
+    }
+    inset_left_by_gtype = {}
+    inset_right = -1.0
+    inset_bin_centers = (common_bins[:-1] + common_bins[1:]) / 2
+    global_inset_max_prob = 0.0
+
+    for gtype, gtype_data in all_gtype_data.items():
+        nonempty = [data for data in gtype_data.values() if data.size > 0]
+        inset_left = min(-3.0, float(np.floor(min(np.min(data) for data in nonempty))))
+        inset_left_by_gtype[gtype] = inset_left
+        inset_bin_mask = (
+            (inset_bin_centers >= inset_left)
+            & (inset_bin_centers <= inset_right)
+        )
+        for data in nonempty:
+            weights = np.ones_like(data) / data.size
+            inset_hist, _ = np.histogram(data, bins=common_bins, weights=weights)
+            global_inset_max_prob = max(
+                global_inset_max_prob,
+                float(np.max(inset_hist[inset_bin_mask])),
+            )
+
+    inset_ymax = (
+        np.ceil((1.05 * global_inset_max_prob) / 0.005) * 0.005
+        if global_inset_max_prob > 0
+        else 0.01
+    )
+
     for ax_idx, gtype in enumerate(graph_types):
         ax = axes[ax_idx]
+
+        gtype_data = all_gtype_data[gtype]
+        inset_left = inset_left_by_gtype[gtype]
 
         # === CREATE INSET ===
         # [x, y, width, height] in relative axes coordinates (0 to 1)
@@ -153,7 +196,7 @@ def plot_overlapped_histograms():
             if dist_type not in styles:
                 continue
 
-            data = load_ollivier_curvature(dist_type, gtype)
+            data = gtype_data[dist_type]
 
             if data.size == 0:
                 continue
@@ -174,13 +217,9 @@ def plot_overlapped_histograms():
                         color=style['color'], edgecolor='k', linewidth=0.5)
 
         # === INSET STYLING (PRE STANDARDS) ===
-        ax_ins.set_xlim(-3, -1)
-        ax_ins.set_ylim(0, 0.01)
-
-        # Explicit Y-ticks to prevent overcrowding with larger font
-        # This keeps the inset clean and legible
-        ax_ins.set_yticks([0, 0.005, 0.01])
-        ax_ins.set_yticklabels(['0', '0.005', '0.01'])
+        ax_ins.set_xlim(inset_left, inset_right)
+        ax_ins.set_ylim(0, inset_ymax)
+        ax_ins.set_yticks(np.linspace(0, inset_ymax, 3))
 
         # Increase tick label size for legibility (Standard ~12pt for this figure size)
         ax_ins.tick_params(axis='both', which='major', labelsize=12)

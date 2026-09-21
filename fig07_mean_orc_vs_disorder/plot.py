@@ -11,8 +11,10 @@ import matplotlib.pyplot as plt
 from config import get_plot_params
 
 # RSA data path
-RSA_DATA_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)),
-                              "data", "rsa", "rsa_network_properties.json")
+RSA_DATA_FILE = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "data", "rsa", "rsa_network_properties.json"
+)
 
 # Get parameters
 params = get_plot_params()
@@ -108,7 +110,6 @@ def plot_style_1(hu_data, random_data):
     for gtype in graph_types:
         for dist_type in distribution_classes:
             means = hu_data[dist_type][gtype]['means']
-
             # Update label format to match reference code
             label = f"{dist_type_labels[dist_type]} - {graph_type_labels[gtype]}"
 
@@ -157,7 +158,7 @@ def plot_style_1(hu_data, random_data):
 
     ax.set_xlabel(r"Disorder Strength ($a$)", fontsize=FONT_SIZE, labelpad=15)
     ax.set_ylabel("Mean ORC", fontsize=FONT_SIZE, labelpad=15)
-    ax.set_ylim(-0.6, 0.2)
+    ax.set_ylim(-1.3, 0.05)
 
     from matplotlib.lines import Line2D
     spacer = Line2D([], [], color='none', label=' ')

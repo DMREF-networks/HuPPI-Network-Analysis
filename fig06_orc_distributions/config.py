@@ -26,6 +26,7 @@ GRAPH_TYPES = ["gabriel", "delaunay", "delaunay_centroidal", "voronoi_pruned"]
 # Map distribution types to their alpha values
 DIST_TO_ALPHA_MAP = {
     "ordered": 0.0,
+    # Manuscript v33 compares the corrected HuPPI distributions at a = 1.
     "classI": 1.0,
     "classII": 1.0,
     "classIII": 1.0,

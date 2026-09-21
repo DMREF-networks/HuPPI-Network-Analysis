@@ -8,8 +8,7 @@ independent realizations and computes:
     - The point set and nodes,
     - The edge array (with columns: [i, j, edge length]),
     - The edge-level Ollivier–Ricci curvature (columns: [i, j, curvature]),
-    - The TER edge contribution: ΔR_tot(e) = R_tot(G \ e) − R_tot(G), each
-      normalized by N log(N).
+    - The TER edge contribution: ΔR_tot(e) = R_tot(G \ e) − R_tot(G).
 
 Realizations are processed in parallel via ProcessPoolExecutor; set
 OMP_NUM_THREADS=1 for single-threaded BLAS to avoid worker oversubscription.
@@ -64,8 +63,6 @@ def compute_edge_resistance_contributions(nodes, edge_array):
 
         ΔR_tot(e) = R_tot(G \\ e) − R_tot(G),
 
-    normalized by N log(N).
-
     Uses a single Laplacian eigendecomposition plus a rank-one pseudoinverse
     update per edge, giving O(N^3 + M N) instead of the O(M N^3) brute-force
     approach that recomputes R_tot from scratch for every removed edge.
@@ -80,8 +77,6 @@ def compute_edge_resistance_contributions(nodes, edge_array):
     disconnected, so we set ΔR_tot(e) = NaN.
     """
     Nnodes = len(nodes)
-    log_norm = np.log(Nnodes)
-
     node1 = edge_array[:, 0].astype(int)
     node2 = edge_array[:, 1].astype(int)
     weights = 1.0 / edge_array[:, 2]
@@ -116,8 +111,8 @@ def compute_edge_resistance_contributions(nodes, edge_array):
                            np.nan,
                            weights * v_norm_sq / np.where(bridge, 1.0, denom))
 
-    # ΔR_tot = N × Δtr(L⁺); normalized contribution = ΔR_tot / (N log N) = Δtr / log N
-    return delta_trace / log_norm
+    # The Kirchhoff index (TER) is N × tr(L⁺), so its change is N × Δtr(L⁺).
+    return Nnodes * delta_trace
 
 
 # ── Per-realization worker ───────────────────────────────────────────
