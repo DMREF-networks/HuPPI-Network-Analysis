@@ -79,3 +79,7 @@ graph files. `pickle_compat.py` supports loading NumPy pickle archives.
 python -m unittest utils.network.test_measures -v
 python -m unittest discover -s tests -v
 ```
+
+## License
+
+This software is available under the [MIT License](LICENSE).

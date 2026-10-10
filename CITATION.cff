@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using the metadata in this file and cite
+  the associated manuscript.
+title: HuPPI Network Analysis
+type: software
+authors:
+- family-names: Raj
+  given-names: James V.
+  email: james@physics.ucla.edu
+  affiliation: Department of Physics and Astronomy, University of California, Los Angeles,
+    USA
+- family-names: Sun
+  given-names: Xiaohan
+  affiliation: Department of Mathematics, University of California, Los Angeles, USA
+- family-names: Maher
+  given-names: Charles Emmett
+  affiliation: Department of Mathematics, University of North Carolina at Chapel Hill, Chapel
+    Hill, NC, USA; Department of Chemical and Biomolecular Engineering, Tandon School of Engineering,
+    New York University, Brooklyn, NY, USA
+- family-names: Newhall
+  given-names: Katherine A.
+  affiliation: Department of Mathematics, University of North Carolina at Chapel Hill, USA
+- family-names: Porter
+  given-names: Mason A.
+  affiliation: Departments of Mathematics and Sociology, University of California, Los Angeles,
+    Los Angeles, CA, USA; Santa Fe Institute, Santa Fe, NM, USA; Nordita, KTH Royal Institute
+    of Technology, Stockholm University, and Uppsala University, Stockholm, Sweden; Department
+    of Mathematics, Stockholm University, Stockholm, Sweden
+repository-code: https://github.com/DMREF-networks/HuPPI-Network-Analysis
+url: https://github.com/DMREF-networks/HuPPI-Network-Analysis
+abstract: Code for generating and analyzing geometric networks constructed from hyperuniform,
+  Poisson, and random-sequential-adsorption point patterns and for reproducing the associated
+  manuscript figures.
+keywords:
+- hyperuniformity
+- spatial networks
+- geometric graphs
+- network science
+- Ollivier-Ricci curvature
+- random walks
+- reproducible research
+version: 1.0.0
+license: MIT
