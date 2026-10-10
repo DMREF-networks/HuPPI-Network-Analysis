@@ -1,5 +1,7 @@
 # HuPPI Network Analysis
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23274708.svg)](https://doi.org/10.5281/zenodo.23274708)
+
 Point-pattern and network generation, network measurements, and figure scripts
 for the HuPPI network analysis project. The shared `utils/` package is included
 in this repository; it is not a separately downloaded Python package.
@@ -79,6 +81,16 @@ graph files. `pickle_compat.py` supports loading NumPy pickle archives.
 python -m unittest utils.network.test_measures -v
 python -m unittest discover -s tests -v
 ```
+
+## Citation
+
+For the archived version 1.0.0, please cite:
+
+Raj, J. V., Sun, X., Maher, C. E., Newhall, K. A., & Porter, M. A. (2026).
+*HuPPI Network Analysis* (v1.0.0) [Computer software]. Zenodo.
+[https://doi.org/10.5281/zenodo.23274708](https://doi.org/10.5281/zenodo.23274708).
+
+Machine-readable citation metadata is available in [CITATION.cff](CITATION.cff).
 
 ## License
 
