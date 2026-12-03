@@ -2,6 +2,15 @@
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23274708.svg)](https://doi.org/10.5281/zenodo.23274708)
 
+This repository accompanies the paper J. V. Raj, X. Sun, C. E. Maher, K. A. Newhall,
+and M. A. Porter, "Local geometric and transport properties of networks that are
+generated from hyperuniform point patterns," *Physical Review E* (in press),
+[arXiv:2511.21082](https://arxiv.org/abs/2511.21082). The paper compares
+hyperuniform-point-pattern-induced (HuPPI) networks with Poisson-point-pattern-induced
+(PoPPI) networks and with networks that we generate from random-sequential-adsorption
+(RSA) packings. We generate each of these networks using the Gabriel, Delaunay,
+Delaunay-centroidal, and Voronoi network-generation methods.
+
 Point-pattern and network generation, network measurements, and figure scripts
 for the HuPPI network analysis project. The shared `utils/` package is included
 in this repository; it is not a separately downloaded Python package.
@@ -15,6 +24,44 @@ python3.10 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
+
+## Generate a network
+
+`utils/network/generators.py` contains the point-pattern and network generators.
+The paper uses the periodic network constructions, which are the `periodic_*`
+methods of `GraphGenerator`. The following example generates a HuPPI point pattern
+with 15 × 15 = 225 points and disorder strength a = 1, generates a Poisson point
+pattern with the same number of points, and builds a Gabriel network from each
+point pattern:
+
+```python
+import numpy as np
+from utils.network.generators import LatticeGenerator, GraphGenerator
+
+np.random.seed(0)
+
+# HuPPI: a 15 x 15 square lattice with unit spacing and uniform random
+# displacements (a uniformly randomized lattice) with disorder strength a = 1.
+lattice = LatticeGenerator(size=15)
+lattice.generate_lattice()
+huppi_points = lattice.perturb_lattice(alpha=1.0)
+
+# PoPPI: 225 points that are placed uniformly at random in the same box.
+poppi_points = LatticeGenerator(size=15).generate_random()
+
+box = lattice.box_size
+huppi_nodes, huppi_edges = GraphGenerator(huppi_points, box).periodic_gabriel_graph()
+poppi_nodes, poppi_edges = GraphGenerator(poppi_points, box).periodic_gabriel_graph()
+print(huppi_nodes.shape, huppi_edges.shape)
+```
+
+Each row of an edge array contains two node indices and the length of the
+edge between those nodes. The other periodic constructions are
+`periodic_delaunay_tessellation`, `periodic_delaunay_centroidal`, and
+`periodic_voronoi_tessellation`. The nodes of Delaunay-centroidal and Voronoi
+networks are not the points of the point pattern, so take node positions from
+the returned node array. `LatticeGenerator.generate_rsa` generates RSA packings,
+and `generate_rsa_data.py` shows the parameters that we use in the paper.
 
 ## Calculate mixing time for a network
 
@@ -48,7 +95,6 @@ the routine rejects bipartite graphs because their standard walk is periodic.
 The older `compute_mixing_time_sparse_*` methods use different starting or
 stopping rules and are not the current Figure 4 method.
 
-`utils/network/generators.py` contains the point-pattern and network generators.
 The measurement class also provides total effective resistance and
 Ollivier–Ricci curvature.
 
